@@ -20,6 +20,7 @@ A retro 5v5 arcade ice hockey game that runs entirely in your browser. No instal
 | W A S D / arrows | Skate |
 | Left click | Shoot (hold to charge) / body check |
 | Right click | Pass / poke check |
+| Numpad 1 / Numpad 2 | Left Click / Right Click for mouse-free play (aims the way your skater faces) |
 | Space | Spin-o-rama |
 | E | Switch skater |
 | Shift | Block |

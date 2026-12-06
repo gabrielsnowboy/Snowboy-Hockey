@@ -911,7 +911,7 @@ function afkWatch(gs) {                                     // called every tick
   if (!afkOn && Date.now() - lastInputAt > AFK_MS) enterAfk();
 }
 ['keydown', 'mousedown', 'pointerdown', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, () => { lastInputAt = Date.now(); if (afkOn) exitAfk(); }, true));
-window.addEventListener('mousemove', () => { lastInputAt = Date.now(); if (afkOn) exitAfk(); }, true);
+window.addEventListener('mousemove', () => { try { kbAim = false; } catch (e) { } lastInputAt = Date.now(); if (afkOn) exitAfk(); }, true);
 function killPower() { players.forEach(p => { p.aura = 0; p.ssj = 0; }); try { ['home', 'away'].forEach(t => { inp[t].mouse.leftDown = false; inp[t].mouse.chargeTime = 0; }); } catch (e) { } puck.superUntil = 0; }   // end any slapshot power-up at once
 function resetMice() { ['home', 'away'].forEach(t => { inp[t].mouse.leftDown = false; inp[t].mouse.chargeTime = 0; }); }
 const chargeLevel = (team = ME()) => Math.min(1, inp[team].mouse.chargeTime / CHARGE_FRAMES);
@@ -5215,7 +5215,18 @@ function updateMouse(e) {
   mouse.sx = (e.clientX - r.left) * (canvas.width / r.width); mouse.sy = (e.clientY - r.top) * (canvas.height / r.height);
   applyMouse();
 }
-function applyMouse() { mouse.x = cam.x + mouse.sx / cam.z; mouse.y = cam.y + mouse.sy / cam.z; }
+let kbAim = false;                                              // keypad play (no mouse): aim where the skater is facing
+function applyMouse() {
+  mouse.x = cam.x + mouse.sx / cam.z; mouse.y = cam.y + mouse.sy / cam.z;
+  if (kbAim) {
+    const a = (typeof getActivePlayer === 'function') ? getActivePlayer('home') : null;
+    if (a) {
+      const mv = Math.hypot(a.vx || 0, a.vy || 0), ang = mv > 0.8 ? Math.atan2(a.vy, a.vx) : (a.angle || 0);
+      mouse.x = clamp(a.x + Math.cos(ang) * 340, RINK.L, RINK.R); mouse.y = clamp(a.y + Math.sin(ang) * 340, RINK.T, RINK.B);
+      mouse.sx = (mouse.x - cam.x) * cam.z; mouse.sy = (mouse.y - cam.y) * cam.z;
+    }
+  }
+}
 canvas.addEventListener('mousemove', updateMouse);
 canvas.addEventListener('mousedown', e => {
   updateMouse(e); audioFX.init();
@@ -5227,6 +5238,26 @@ window.addEventListener('mouseup', e => {                    // window-level so 
   inputMouseUp('home', e.button);
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+/* Number keypad as a mouse: Numpad 1 = Left Click, Numpad 2 = Right Click (aim = the way your skater faces) */
+(() => {
+  const btn = { Numpad1: 0, Numpad2: 2 }, down = {};
+  const zamPick = () => { const Z = gameState.zam; return !!(Z && !Z.picked && Z.pickT > 0); };
+  window.addEventListener('keydown', e => {
+    if (!(e.code in btn) || isFormField(e.target) || zamPick()) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat || down[e.code]) return;
+    down[e.code] = true; kbAim = true; lastInputAt = Date.now(); if (afkOn) exitAfk(); audioFX.init(); applyMouse();
+    if (!gameState.running || demoOn || modalOpen()) { if (e.code === 'Numpad1' && (!gameState.running || demoOn) && $('onlineOverlay').classList.contains('hidden') && !$('menuOverlay').classList.contains('hidden') && !modalOpen()) startMatch(); return; }
+    if (net.role === 'guest') { if (net.connected) netSend({ t: 'md', b: btn[e.code], x: mouse.x, y: mouse.y }); return; }
+    inputMouseDown('home', btn[e.code]);
+  }, true);
+  window.addEventListener('keyup', e => {
+    if (!(e.code in btn) || !down[e.code]) return;
+    down[e.code] = false; e.preventDefault();
+    if (net.role === 'guest') { if (net.connected && gameState.running) netSend({ t: 'mu', b: btn[e.code] }); return; }
+    inputMouseUp('home', btn[e.code]);
+  }, true);
+})();
 
 
 /* =====================================================================
@@ -5921,7 +5952,8 @@ const CONTROLS = [
     [['Space'], 'Spin-o-rama with the puck (switches skater when you don\'t have it)'],
     [['E'], 'Switch to the skater closest to the puck, any time'],
     [['Shift'], 'Brace to block shots (spins when you carry the puck)'],
-    [['Mouse'], 'Aim: shots go toward the cursor, passes toward the nearest teammate in that direction'] ] },
+    [['Mouse'], 'Aim: shots go toward the cursor, passes toward the nearest teammate in that direction'],
+    [['Numpad 1 / 2'], 'No mouse? Numpad 1 = Left Click, Numpad 2 = Right Click. Shots and passes go the way your skater is facing (moving the mouse switches back to mouse aim)'] ] },
   { t: 'WITH THE PUCK', c: 'y', rows: [
     [['Left Click'], 'Shoot toward the cursor. Tap = quick wristshot; HOLD ~1 sec to charge (meter shows WRIST / SNAP / SLAP) and release for a full slapshot. Big shots are less accurate'],
     [['Right Click'], 'PASS only. A ring shows who gets it; aim with the mouse'],
