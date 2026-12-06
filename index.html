@@ -164,10 +164,12 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-acti
 .play-big{font-size:clamp(16px,2.6vw,22px);padding:18px 54px;margin:4px 0 10px;box-shadow:0 0 0 3px #065f46,0 0 22px #10b98188}
 @keyframes pulsePlay{50%{transform:scale(1.04)}}
 .menu-hint{font-size:10px;color:var(--mute);margin:6px 0 2px}
-body.demo #menuOverlay{background:radial-gradient(ellipse at center,rgba(2,6,23,.84) 0%,rgba(2,6,23,.6) 55%,rgba(2,6,23,.38) 100%)}
+body.demo #menuOverlay{background:radial-gradient(ellipse at center,rgba(2,6,23,.34) 0%,rgba(2,6,23,.12) 55%,rgba(2,6,23,0) 100%)}
+body.demo #menuOverlay .optrow,body.demo #menuOverlay .optrow *:not(select):not(button),body.demo #menuOverlay .howto,body.demo #menuOverlay h3,body.demo #menuOverlay #menuTip{color:#f1f5f9;text-shadow:0 0 4px #020617,0 0 8px #020617,1px 1px 2px #020617}
+body.demo #menuOverlay .optrow{background:rgba(2,6,23,.55);border-radius:10px;padding:6px 12px;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 body.demo #menuTop{background:none}
 body.demo #faceoffBanner,body.demo #statusBanner,body.demo #oneTimerBanner,body.demo #strategyBanner,body.demo #boostHome,body.demo #boostAway{visibility:hidden}
-#menuFx{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#menuFx{display:none !important;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 #menuOverlay>*:not(#menuFx){position:relative;z-index:1}
 #menuOverlay #menuTop{position:sticky}
 #menuOverlay .play-big{animation:menuIn 1.2s .3s both ease-out;position:relative;overflow:hidden}
@@ -268,6 +270,7 @@ input[type=color]{width:30px;height:26px;border:0;background:none;cursor:pointer
 .hud .clock.low{color:#fca5a5;border-color:#ef444499;text-shadow:0 0 12px #ef4444;animation:clockLow 1s steps(2) infinite}
 @keyframes clockLow{50%{opacity:.55}}
 .hud .period{margin:0;font-size:8px;color:#e2e8f0;background:#020617cc;border:1px solid #334155;border-radius:20px;padding:5px 12px;letter-spacing:.16em;white-space:nowrap}
+@media(max-width:1180px){.hud .boost .btxt,.hud .boost .bbar{display:none}.hud .boost{padding:3px 6px;margin-left:6px}.hud .team.away .boost{margin-right:6px}}
 @media(max-width:900px){.hud .tname{font-size:12px}.hud .score{font-size:24px;min-width:54px}.hud .jersey{width:38px;height:38px;font-size:10px}.hud .clock{font-size:20px}.hud .clockbox{min-width:110px}}
 #afkBanner{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:40;pointer-events:none;background:#0b1224e8;border:2px solid #facc15;border-radius:10px;padding:8px 16px;color:#fef08a;font:700 11px 'Press Start 2P',monospace;letter-spacing:.06em;text-align:center;box-shadow:0 0 18px #facc1566;animation:afkPulse 1.2s ease-in-out infinite alternate;white-space:nowrap}#afkBanner b{background:#facc15;color:#0b1224;padding:2px 6px;border-radius:4px;margin-right:6px}#afkBanner small{display:block;margin-top:7px;font:600 10px system-ui,sans-serif;color:#cbd5e1;letter-spacing:.02em}@keyframes afkPulse{from{box-shadow:0 0 6px #facc1544}to{box-shadow:0 0 22px #facc19aa}}
 .diffrow{flex-wrap:wrap;gap:10px}.seg{display:inline-flex;border:2px solid #334155;border-radius:9px;overflow:hidden;background:#0b1224}.seg button{font:700 9px 'Press Start 2P',monospace;padding:9px 13px;background:transparent;color:#94a3b8;border:0;border-right:1px solid #1e293b;cursor:pointer;letter-spacing:.04em}.seg button:last-child{border-right:0}.seg button:hover{color:#e2e8f0;background:#16213a}.seg button.on.dEasy{background:#059669;color:#fff}.seg button.on.dNorm{background:#2563eb;color:#fff}.seg button.on.dHard{background:#dc2626;color:#fff}.diffdesc{font-size:11px;color:#cbd5e1;font-style:italic}
@@ -1384,7 +1387,7 @@ function updateBoostUI() {
   ['home', 'away'].forEach(t => {
     const m = gameState.mom[t], el = $(t === 'home' ? 'boostHome' : 'boostAway');
     const on = m.t > 0 && gameState.running;
-    el.classList.toggle('hidden', !on);
+    const was = el.classList.contains('hidden'); el.classList.toggle('hidden', !on); if (was === on) { try { fitHudNames(); } catch (e) { } }      // badge appeared / vanished: re-fit the team name
     if (on) {
       el.classList.toggle('fight', m.src === 'FIGHT' || m.src === 'COMEBACK'); el.classList.toggle('pressed', zonePressure(t) > 0); el.classList.toggle('hit', (m.hitFlash || 0) > 0);
       el.querySelector('.btxt').textContent = m.src === 'COMEBACK' ? 'COMEBACK' : m.src === 'FIGHT' ? 'FIRED UP' : 'MOMENTUM';
@@ -1624,18 +1627,19 @@ function updateRef() {
   let tx, ty, sp, pose = 'skate'; R.carry = null; R.ready = false;
   const fx = gs.faceX ?? RINK.CX, fy = gs.faceY ?? RINK.CY, pk = gs.pick && !gs.pick.done ? gs.pick : null;
   const fetch = () => {                                                      // skate to the dead puck, bend down, scoop it up
+    if (pk.fromNet !== false && gs.goalScored && R.stage !== 'pick' && puck.inNet) { pk.x = puck.x; pk.y = puck.y; }   // goal: go to where the puck actually came to rest inside the net
     const dir0 = pk.x >= R.x ? 1 : -1;
     if (R.stage !== 'pick') {
-      tx = pk.x - dir0 * 9; ty = pk.y + 17; const d0 = Math.hypot(tx - R.x, ty - R.y); sp = clamp(d0 * 0.12, 2, 8.5);
+      tx = pk.x - dir0 * 9; ty = pk.y + 17; const d0 = Math.hypot(tx - R.x, ty - R.y); sp = clamp(d0 * 0.1, 1.6, 6.5);
       R.carry = { x: pk.x, y: pk.y, z: 0 };
       if (d0 < 5) { R.stage = 'pick'; R.pt = 0; }
     }
     if (R.stage === 'pick') {
       R.pt++; tx = R.x; ty = R.y; sp = 0; R.dir = dir0; pose = 'pick';
-      const e = _sm(_r(R.pt, 8, 15)), hx = R.x + R.dir * 14, hy = R.y + 5;
+      const e = _sm(_r(R.pt, 16, 38)), hx = R.x + R.dir * 14, hy = R.y + 5;
       R.carry = { x: pk.x + (hx - pk.x) * e, y: pk.y + (hy - pk.y) * e, z: 3.5 * e };
-      if (R.pt === 8) { try { audioFX.playTap(); } catch (e2) { } }
-      if (R.pt >= 16) { pk.done = true; R.stage = 'carry'; }
+      if (R.pt === 16) { try { audioFX.playTap(); } catch (e2) { } }
+      if (R.pt >= 46) { pk.done = true; R.stage = 'carry'; }
     }
   };
   if (gs.inFaceoff) {
@@ -1667,14 +1671,21 @@ function updateRef() {
     if (Math.abs(puck.y - RINK.CY) > 110 && (puck.y < RINK.CY) === (R.y < RINK.CY)) ty = puck.y < RINK.CY ? RINK.B - 24 : RINK.T + 24;   // stay on the far side from the action
   }
   const dx = tx - R.x, dy = ty - R.y, d = Math.hypot(dx, dy);
-  if (d > 0.6) { const st = Math.min(sp, d); R.x += dx / d * st; R.y += dy / d * st; if (Math.abs(dx) > 0.8 && pose !== 'set' && pose !== 'drop' && pose !== 'pick') R.dir = dx > 0 ? 1 : -1; R.sk += st * 0.35; } else R.sk = 0;
+  { // smooth skating: accelerate toward the target velocity, glide to a stop, stride by distance travelled
+    const want = d > 1.2 ? Math.min(sp, d * 0.5) : 0, wvx = d > 0 ? dx / d * want : 0, wvy = d > 0 ? dy / d * want : 0;
+    R.vx = (R.vx || 0) + (wvx - (R.vx || 0)) * 0.12; R.vy = (R.vy || 0) + (wvy - (R.vy || 0)) * 0.12;
+    const spd = Math.hypot(R.vx, R.vy); if (spd < 0.04) { R.vx = R.vy = 0; }
+    R.x += R.vx; R.y += R.vy;
+    if (Math.abs(R.vx) > 0.35 && pose !== 'set' && pose !== 'drop' && pose !== 'pick') R.dir = R.vx > 0 ? 1 : -1;     // only turn around when he is really heading the other way
+    R.sk += spd * 0.3; R.moving = spd > (R.moving ? 0.15 : 0.4);
+  }
   R.pose = pose;
   if (pose === 'carry' && R.carry && !gs.inFaceoff) { R.carry.x = R.x + R.dir * 14; R.carry.y = R.y + 1; }   // puck follows the hand after he turns, never snaps across
   const sx = R.x + R.dir * 6, sy = R.y - 6;                                  // hand target for the arm
-  const idle = { x: sx + R.dir * 5 + Math.sin(R.sk) * 3 * R.dir, y: sy + 8 };
+  const idle = { x: sx + R.dir * 5 + Math.sin(R.sk * 0.28) * 3 * R.dir, y: sy + 8 };
   if (R.stage === 'fetch' || (pk && R.stage !== 'pick')) R.hand = idle;                    // still skating in: the arm stays at his side, the puck is far away
   else if (R.stage === 'pick' && pk) {                                                     // bend, reach down to the puck, grab, lift
-    const rp = clamp(R.pt / 8, 0, 1), tgt = { x: R.carry.x, y: R.carry.y - R.carry.z * 1.1 }, w = rp < 1 ? _sm(rp) : 1;
+    const rp = clamp(R.pt / 16, 0, 1), tgt = { x: R.carry.x, y: R.carry.y - R.carry.z * 1.1 }, w = rp < 1 ? _sm(rp) : 1;
     R.hand = { x: idle.x + (tgt.x - idle.x) * w, y: idle.y + (tgt.y - idle.y) * w };
   }
   else R.hand = R.carry ? { x: R.carry.x, y: R.carry.y - R.carry.z * 1.1 } : idle;
@@ -1684,7 +1695,7 @@ function drawRef() {
   ctx.save(); ctx.translate(Math.round(R.x), Math.round(R.y));
   ctx.fillStyle = 'rgba(30,58,95,.28)'; ctx.beginPath(); ctx.ellipse(1, 12, 13, 3.6, 0, 0, Math.PI * 2); ctx.fill();
   if (SPR.ok) {                                                                 // same artwork as the players, dressed as the referee
-    const fr = R.pose === 'pick' ? 'f4' : R.pose === 'drop' ? 'f1' : R.pose === 'set' ? 'a0' : 'a' + ((((Math.floor(R.sk * 0.7)) % 4) + 4) % 4), m = SPR_META[fr], cv = sprGet(fr, '#f8fafc', '#f1c9a0', false, null, 'ref'), K = 0.34;
+    const fr = R.pose === 'pick' ? 'f4' : R.pose === 'drop' ? 'f1' : R.pose === 'set' || (!R.moving && R.pose === 'skate') ? 'a0' : 'a' + ((((Math.floor(R.sk * 0.14)) % 4) + 4) % 4), m = SPR_META[fr], cv = sprGet(fr, '#f8fafc', '#f1c9a0', false, null, 'ref'), K = 0.34;
     ctx.save(); ctx.translate(0, 13); if (R.dir < 0) ctx.scale(-1, 1); ctx.rotate(lean * (R.pose === 'pick' ? 0.8 : 1)); ctx.scale(K, K);
     ctx.drawImage(cv, -m.w / 2, -m.h);
     ctx.fillStyle = '#f97316'; ctx.fillRect(-m.w * 0.42, -m.h * 0.52, m.w * 0.16, 6);     // orange armband
@@ -1928,7 +1939,7 @@ class Skater {
     }
     if (this.blocking) { this.blockTimer--; if (this.blockTimer <= 0) this.blocking = false; }
 
-    if (this.isActive && !this.isGoalie && !gameState.inIntro && !gameState.inFaceoff && !gameState.goalScored) {
+    if (this.isActive && !demoOn && !this.isGoalie && !gameState.inIntro && !gameState.inFaceoff && !gameState.goalScored) {
       let mx = 0, my = 0; const K = inp[this.team].keys;
       if (K['w'] || K['arrowup']) my -= 1;
       if (K['s'] || K['arrowdown']) my += 1;
@@ -1944,6 +1955,7 @@ class Skater {
       this.updateSmartAI();
     }
     this.move();
+    this.stridePh = (this.stridePh || 0) + Math.min(Math.hypot(this.vx, this.vy) * 0.072, 0.42);      // stride advances with distance skated: long smooth strokes, no frame flicker
   }
 
   move() {
@@ -2124,14 +2136,19 @@ class Skater {
         if (!dp.press && dC > 90) { tx += Math.cos(this.aiTimer * 0.05 + this.x) * 4; ty += Math.sin(this.aiTimer * 0.06 + this.y) * 4; }
       }
       // finish the hit when we get to the puck carrier
-      if (dC < this.radius + carrier.radius + 24 + (this.reach || 0) * 1.2 && this.checkCD === 0 && this.stunned === 0 && Math.random() < 0.035) performCheck(this, carrier, true);
+      // anyone who gets close enough steps in and lays the body on the carrier (not just the first man in); a short team-wide gap keeps it from looking like a pile-on
+      if (dC < 130 && !isDefender && !carrier.isGoalie) { tx = carrier.x + (carrier.vx || 0) * 6; ty = carrier.y + (carrier.vy || 0) * 6; }
+      else if (dC < 100 && isDefender) { tx = carrier.x + (carrier.vx || 0) * 6; ty = carrier.y + (carrier.vy || 0) * 6; }
+      const hcd = gameState.cpuHitCD || (gameState.cpuHitCD = { home: 0, away: 0 }), hr = this.radius + carrier.radius + 34 + (this.reach || 0) * 1.2;
+      if (dC < hr && this.checkCD === 0 && this.stunned === 0 && gameState.tick >= hcd[this.team] && Math.random() < (dC < hr * 0.7 ? 0.14 : 0.07)) { hcd[this.team] = gameState.tick + 45; performCheck(this, carrier, true); }
     }
 
     tx = this.onsideX(tx);
     const a = Math.atan2(ty - this.y, tx - this.x);
     const slow = Math.hypot(tx - this.x, ty - this.y) < 4 ? 0 : 1;
-    this.vx = Math.cos(a) * spd * slow; this.vy = Math.sin(a) * spd * slow;
-    if (slow) { this.angle = a; this.animFrame += 0.2; }
+    const dvx = Math.cos(a) * spd * slow, dvy = Math.sin(a) * spd * slow, acc = slow ? 0.2 : 0.3;     // ease into and out of speed instead of snapping (no more jittery stop-start)
+    this.vx += (dvx - this.vx) * acc; this.vy += (dvy - this.vy) * acc;
+    if (slow) { const da = angDiff(a, this.angle); this.angle += clamp(da, -0.26, 0.26); this.animFrame += 0.2; }      // and turn through the corner, not flip
   }
 
   /* stay onside: until the puck is in the offensive zone nobody (except the carrier) skates past the opposing blue line */
@@ -2300,7 +2317,7 @@ class Skater {
   draw() {
     const t = kitOf(this.team);
     const ca = Math.cos(this.angle), sa = Math.sin(this.angle), sA = Math.sin(this.stickAngle());
-    const moving = Math.hypot(this.vx, this.vy) > 0.4;
+    const moving = this.isMoving();
     ctx.save();
     ctx.translate(Math.round(this.x) + (this.shake > 0 ? (Math.random() - 0.5) * 3 : 0), Math.round(this.y));
     if (this.stunned > 0 && Math.floor(gameState.tick / 3) % 2) ctx.globalAlpha = 0.55;
@@ -2416,24 +2433,25 @@ class Skater {
       if (this.punch > 0) { const pe = 1 - this.punch / 15, hand = this.ph != null ? this.ph : (tk / 11 | 0) & 1; return pe < 0.25 ? 'f3' : pe < 0.78 ? (hand ? 'f5' : 'f1') : 'f0'; }
       return ((tk + (this.x | 0)) / 12 | 0) & 1 ? 'f3' : 'f0';
     }
-    return moving ? 'a' + ((((Math.floor(this.animFrame * 0.5)) % 4) + 4) % 4) : 'a0';
+    return moving ? 'a' + ((((Math.floor((this.stridePh || 0) * 0.5)) % 4) + 4) % 4) : 'a0';
   }
+  isMoving() { const sp = Math.hypot(this.vx, this.vy); this._mv = sp > (this._mv ? 0.22 : 0.5); return this._mv; }       // hysteresis: no flicker between standing and skating frames
   sprFrame(moving) {                                                                           // small players have their own caged-mask artwork
     const fr = this.sprPick(moving);
-    if (this.buildType === 'fat' && SPR_META.bs0) return this.fighting ? 'bf' + fr[1] : moving ? 'bs' + ((((Math.floor(this.animFrame * 0.3)) % 4) + 4) % 4) : 'bs0';
+    if (this.buildType === 'fat' && SPR_META.bs0) return this.fighting ? 'bf' + fr[1] : moving ? 'bs' + ((((Math.floor((this.stridePh || 0) * 0.3)) % 4) + 4) % 4) : 'bs0';
     if (this.buildType !== 'skinny' || !SPR_META.sb || fr === 'f4' && !this.fighting) return fr;
     if (fr[0] === 'f') return 'sf' + fr[1];
     return moving ? 's' + fr[1] : 'sb';
   }
   sprHand() {                                                                                  // where the front glove sits (the game stick starts here)
-    if (this.buildType === 'fat' && SPR_META.bs0) { const mb = SPR_META[this.sprFrame(Math.hypot(this.vx, this.vy) > 0.4)], K2 = 54 / 136; return [(mb.hx - mb.w / 2) * K2 * 1.2, this.height / 2 + 1 - (mb.h - mb.hy) * K2]; }
+    if (this.buildType === 'fat' && SPR_META.bs0) { const mb = SPR_META[this.sprFrame(!!this._mv)], K2 = 54 / 136; return [(mb.hx - mb.w / 2) * K2 * 1.2, this.height / 2 + 1 - (mb.h - mb.hy) * K2]; }
     if (this.buildType === 'fat' && SPR_META.b) { const mb = SPR_META.b, K2 = 53 / mb.h; return [(mb.hx - mb.w / 2) * K2 * 1.1, this.height / 2 + 1 - (mb.h - mb.hy) * K2]; }
-    const m = SPR_META[this.sprFrame(Math.hypot(this.vx, this.vy) > 0.4)], bt = this.buildType, sx = bt === 'fat' ? 1.4 : bt === 'skinny' ? 0.9 : 1, sy = bt === 'skinny' ? 0.92 : bt === 'fat' ? 1.03 : 1, K = SPR_K;
+    const m = SPR_META[this.sprFrame(!!this._mv)], bt = this.buildType, sx = bt === 'fat' ? 1.4 : bt === 'skinny' ? 0.9 : 1, sy = bt === 'skinny' ? 0.92 : bt === 'fat' ? 1.03 : 1, K = SPR_K;
     return [(m.hx - m.w / 2) * sx * K, this.height / 2 + 1 - (m.h - m.hy) * K * sy];
   }
   drawBigSprite(t, moving) {                                                                   // big players: their own round-bellied artwork, no visor, waddling walk
     const bot = this.height / 2, bf = SPR_META.bs0, fr = bf ? this.sprFrame(moving) : this.fighting ? 'b' : (SPR_META.c ? 'c' : 'b'), m = SPR_META[fr], cv = sprGet(fr, t.primary, this.skin), K2 = (bf ? 54 / 136 : 53 / m.h), SX = bf ? 1.2 : 1.1, tk = gameState.tick, cx0 = fr === 'c' ? m.w * 0.36 : m.w / 2;
-    const ph = this.animFrame * 0.6, wob = moving ? Math.sin(ph) * 0.6 : 0, bob = moving ? (0.5 + 0.5 * Math.sin(ph * 2)) * 1.1 : Math.sin(tk * 0.06 + this.x) * 0.4;
+    const ph = (this.stridePh || 0) * 0.6, wob = moving ? Math.sin(ph) * 0.6 : 0, bob = moving ? (0.5 + 0.5 * Math.sin(ph * 2)) * 1.1 : Math.sin(tk * 0.06 + this.x) * 0.4;
     const hit = this.shake > 0 ? this.shake / 8 : 0, FP = { bf0: [0, 0, 1], bf3: [-5, -0.08, 0.95], bf1: [9, 0.1, 0.97], bf5: [12, 0.14, 0.97], bf2: [17, 0.22, 0.94], bf4: [-3, -0.06, 0.96] };
     const fp = this.fighting && FP[fr] ? FP[fr] : [0, 0, 1], gbob = this.fighting && fr === 'bf0' ? Math.abs(Math.sin(tk * 0.3 + this.x)) * 1.5 : 0, gsw = this.fighting && fr === 'bf0' ? Math.sin(tk * 0.15 + this.x) * 0.035 : 0;
     const sq = (this.blocking || this.stunned > 0 || this.celeb === 'sad' ? 0.92 : 1) * fp[2];
@@ -2519,7 +2537,7 @@ class Skater {
     if (SPR.ok && !this.isGoalie) { this.drawSprite(t, moving); return; }
     const u = this.width / 18, w = this.width, h = this.height;
     const top = -h / 2, bot = h / 2;
-    const stride = moving ? Math.sin(this.animFrame * 1.6) * 3 * u : 0;
+    const stride = moving ? Math.sin((this.stridePh || 0) * 1.6) * 3 * u : 0;
     const up = this.celeb === 'scorer' || this.celeb === 'mate', slump = this.celeb === 'sad';
     const fl = this.fighting && !this.fallen && !up;
     const pkk = this.punch > 0 ? Math.sin((1 - this.punch / 15) * Math.PI) : 0, dazed = this.fighting && !!this.fallen;
@@ -2986,13 +3004,13 @@ function updateMenuMatch() {
   const bg = (t, sd) => { const k = kitOf(sd); return `background:${k.primary};color:${lum(k.primary) > 150 ? '#000' : '#fff'};border-color:${k.secondary}`; };
   mm.innerHTML = `<div class="mm-team"><div class="mm-badge" style="${bg(ht, 'home')}">H</div><div>${esc(ht.city.toUpperCase())}<small>${esc((ht.name || '').toUpperCase())} &middot; HOME</small></div></div><div class="mm-vs">VS</div><div class="mm-team r"><div class="mm-badge" style="${bg(at, 'away')}">V</div><div>${esc(at.city.toUpperCase())}<small>${esc((at.name || '').toUpperCase())} &middot; VISITOR</small></div></div>`;
 }
-function fitHudNames() {                                                                       // team names shrink (then wrap) so every letter stays visible
+function fitHudNames() {                                                                       // team names shrink (then wrap at spaces only) so every letter stays visible
   for (const id of ['hudHomeName', 'hudAwayName']) {
-    const el = $(id); if (!el) continue; el.style.fontSize = ''; el.style.whiteSpace = 'nowrap'; el.style.overflow = 'visible'; el.style.textOverflow = 'clip';
-    const box = el.parentElement, room = () => box.clientWidth - (box.querySelector('.boost:not(.hidden)') ? 90 : 0);
+    const el = $(id); if (!el) continue; el.style.fontSize = ''; el.style.whiteSpace = 'nowrap'; el.style.overflow = 'visible'; el.style.textOverflow = 'clip'; el.style.wordBreak = 'normal'; el.style.overflowWrap = 'normal'; el.style.lineHeight = '';
+    const box = el.parentElement, bst = box.querySelector('.boost:not(.hidden)'), room = () => Math.max(70, box.clientWidth - (bst ? bst.offsetWidth + 10 : 0));
     let fs = parseFloat(getComputedStyle(el).fontSize) || 17;
-    while (el.scrollWidth > room() && fs > 9) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
-    if (el.scrollWidth > room()) { el.style.whiteSpace = 'normal'; el.style.wordBreak = 'break-word'; el.style.lineHeight = '1.25'; }
+    while (el.scrollWidth > room() && fs > 8) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+    if (el.scrollWidth > room()) { el.style.whiteSpace = 'normal'; el.style.lineHeight = '1.2'; el.style.minWidth = '0'; }          // two lines, broken between words, never letter by letter
   }
 }
 window.addEventListener('resize', () => { try { fitHudNames(); } catch (e) { } });
@@ -3117,8 +3135,8 @@ function segHitsNet(x0, y0, x1, y1, dir) {                                      
   for (let k = 0; k <= 24; k++) { const t = k / 24, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; if (x > xa && x < xb && Math.abs(y - RINK.CY) < NET.GW + 12) return true; }
   return false;
 }
-function findBankPass(a, cursorA = null) {
-  const dir = a.team === 'home' ? 1 : -1, rad = puck.radius || 8, inO = (a.x - RINK.CX) * dir > 180;
+function findBankPass(a, cursorA = null, aim = null) {                      // aim = a point on the boards the player is aiming at (rim pass)
+  const dir = a.team === 'home' ? 1 : -1, rad = puck.radius || 8, inO = (a.x - RINK.CX) * dir > (aim ? 20 : 180), cm = aim ? -10 : 14;
   let best = null, bestS = -Infinity;
   const walls = [{ ax: 'y', v: RINK.T + rad, n: 'T' }, { ax: 'y', v: RINK.B - rad, n: 'B' }];
   if (inO) walls.push({ ax: 'x', v: dir > 0 ? RINK.R - rad : RINK.L + rad, n: 'E' });                 // offensive zone: off the end boards behind the net
@@ -3130,17 +3148,17 @@ function findBankPass(a, cursorA = null) {
       let rx = tx, ry = ty, bx, by, u;
       if (w.ax === 'y') { ry = 2 * w.v - ty; } else { rx = 2 * w.v - tx; }
       const dx = rx - a.x, dy = ry - a.y, total = Math.hypot(dx, dy);
-      if (total > 600 || total < 90) continue;
+      if (total > (aim ? 760 : 600) || total < (aim ? 60 : 90)) continue;
       if (w.ax === 'y') {
-        if (Math.abs(dy) < 50) continue;
+        if (Math.abs(dy) < (aim ? 25 : 50)) continue;
         u = (w.v - a.y) / dy; if (u < 0.12 || u > 0.88) continue;
-        bx = a.x + dx * u; by = w.v; if (bx < RINK.L + RINK.CR + 14 || bx > RINK.R - RINK.CR - 14) continue;      // must hit the straight part of the boards
+        bx = a.x + dx * u; by = w.v; if (bx < RINK.L + RINK.CR + cm || bx > RINK.R - RINK.CR - cm) continue;      // must hit the straight part of the boards
       } else {
-        if (Math.abs(dx) < 50 || (w.v - a.x) * dir < 14) continue;
+        if (Math.abs(dx) < (aim ? 25 : 50) || (w.v - a.x) * dir < 14) continue;
         u = (w.v - a.x) / dx; if (u < 0.12 || u > 0.88) continue;
-        by = a.y + dy * u; bx = w.v; if (by < RINK.T + RINK.CR + 14 || by > RINK.B - RINK.CR - 14) continue;
+        by = a.y + dy * u; bx = w.v; if (by < RINK.T + RINK.CR + cm || by > RINK.B - RINK.CR - cm) continue;
         if (segHitsNet(a.x, a.y, bx, by, dir) || segHitsNet(bx, by, tx, ty, dir)) continue;                     // never bank it into the net frame
-        { const gk = players.find(q => q.isGoalie && q.team !== a.team); if (gk) { const gd = (x0, y0, x1, y1) => { const ddx = x1 - x0, ddy = y1 - y0, t = clamp(((gk.x - x0) * ddx + (gk.y - y0) * ddy) / (ddx * ddx + ddy * ddy || 1), 0, 1); return Math.hypot(gk.x - (x0 + ddx * t), gk.y - (y0 + ddy * t)); }; if (Math.min(gd(a.x, a.y, bx, by), gd(bx, by, tx, ty)) < 46) continue; } }   // and keep it away from the goalie
+        { const gk = players.find(q => q.isGoalie && q.team !== a.team); if (gk) { const gd = (x0, y0, x1, y1) => { const ddx = x1 - x0, ddy = y1 - y0, t = clamp(((gk.x - x0) * ddx + (gk.y - y0) * ddy) / (ddx * ddx + ddy * ddy || 1), 0, 1); return Math.hypot(gk.x - (x0 + ddx * t), gk.y - (y0 + ddy * t)); }; if (Math.min(gd(a.x, a.y, bx, by), gd(bx, by, tx, ty)) < (aim ? 30 : 46)) continue; } }   // and keep it away from the goalie
       }
       const g1 = laneGap(a, a.x, a.y, bx, by), g2 = laneGap(a, bx, by, tx, ty);
       if (Math.min(g1, g2) < LANE_CLEAR + 6) continue;
@@ -3148,12 +3166,22 @@ function findBankPass(a, cursorA = null) {
       let sc = Math.min(g1, g2, 80) * 1.2 - total * 0.2 + (forward ? ahead * 0.2 : 0);
       if (w.ax === 'x') sc += 45 + (Math.abs(ty - RINK.CY) < 120 && (tx - RINK.CX) * dir > 280 ? 35 : 0);        // behind-the-net feeds to the slot are worth it
       if (cursorA !== null) sc += Math.cos(Math.atan2(dy, dx) - cursorA) * 60;
+      if (aim) { sc -= Math.hypot(bx - aim.x, by - aim.y) * 0.9; if (Math.hypot(bx - aim.x, by - aim.y) > 300) continue; }       // rim pass: the bounce must be where he is pointing
       if (sc > bestS) { bestS = sc; best = { target: p, forward: forward || w.ax === 'x', gap: Math.min(g1, g2), bank: { ax: w.ax, v: w.v, y: w.v, n: w.n, bx, by, tx, ty } }; }
     }
   });
   return best;
 }
-function pickPass(a) { const m = inp[a.team].mouse; return findBestPass(a, Math.atan2(m.y - a.y, m.x - a.x)); }
+function pickPass(a) {
+  const m = inp[a.team].mouse, ca = Math.atan2(m.y - a.y, m.x - a.x);
+  // aiming at the boards (cursor on / near the glass): play it off the boards to a free teammate (rim pass)
+  const edge = Math.min(m.x - RINK.L, RINK.R - m.x, m.y - RINK.T, RINK.B - m.y);
+  if (edge < 60 && Math.hypot(m.x - a.x, m.y - a.y) > 70) {
+    const bk = findBankPass(a, ca, { x: clamp(m.x, RINK.L, RINK.R), y: clamp(m.y, RINK.T, RINK.B) });
+    if (bk) return { target: bk.target, forward: bk.forward, clear: true, bank: bk.bank };
+  }
+  return findBestPass(a, ca);
+}
 function pickPassTarget(a) { return pickPass(a).target; }
 
 /* One pass routine for everybody (human, CPU, goalie): leads the receiver and lets only the receiver/opponents grab it. */
@@ -3230,7 +3258,7 @@ function stunPlayer(o, dur) {
 /* The hit itself (used by the human and by CPU skaters). A solid check knocks the puck loose and can stun. */
 function performCheck(sk, o, cpu = false, clearing = false) {
   if (sk.stunned > 0) return false;
-  sk.checkCD = cpu ? 80 : 28;
+  sk.checkCD = cpu ? 70 : 28;
   const ang = Math.atan2(o.y - sk.y, o.x - sk.x);
   sk.angle = ang; sk.x += Math.cos(ang) * 6; sk.y += Math.sin(ang) * 6;                    // commit to the hit
   if (o.spinning || o.spinImmune > 0) { showStatus('SPIN-O-RAMA! CHECK MISSED!'); audioFX.playSpin(); sk.stutterTimer = 45; return false; }
@@ -3440,7 +3468,7 @@ function scoreGoal(team) {
   if (gameState.goalScored) return;
   gameState.goalScored = true; gameState.goalFlash = 210;
   if (!net.active && !demoOn) { gameState.pick = { x: clamp(puck.x, RINK.L + 50, RINK.R - 50), y: clamp(puck.y, RINK.T + 22, RINK.B - 22), done: false }; ref.stage = null; }
-  gameState.goalTimer = 210;                                  // frames of celebration before the next faceoff
+  gameState._pw = 0; gameState.goalTimer = 210;                                  // frames of celebration before the next faceoff
   audioFX.playNetSwish(); audioFX.playGoalHorn(); audioFX.playCelebrate();
   const behindBefore = deficit(team);
   if (team === 'home') gameState.homeScore++; else gameState.awayScore++;
@@ -4675,7 +4703,8 @@ function step() {
     else if (gs.faceoffTimer > 160 + 150) resolveFaceoff(Math.random() < 0.5 ? 'home' : 'away', true);   // never wait forever
   }
 
-  if (gs.goalTimer > 0 && --gs.goalTimer === 0) {
+  if (gs.goalTimer === 1 && gs.pick && !gs.pick.done && !net.active && !demoOn && (gs._pw = (gs._pw || 0) + 1) < 300) { /* the referee is still fetching the puck from the net: hold the celebration */ }
+  else if (gs.goalTimer > 0 && --gs.goalTimer === 0) {
     if (gs.pendingEnd) { gs.pendingEnd = false; endGame(); return; }
     startFaceoff(null, null, true);
   }
@@ -4691,6 +4720,28 @@ function step() {
       startFaceoff(g.team === 'home' ? FO_EX : W - FO_EX, g.y < RINK.CY ? RINK.CY - FO_DY : RINK.CY + FO_DY);
     }
   } else gs.goalieFreezeTimer = 0;
+
+  // anti-stall: a CPU skater who has held the puck for ~3.5 s without playing it (waiting for a lane, boxed in) is forced to move it - everyone else stops waiting
+  if (puck.holder && !puck.holder.isGoalie && !gs.inIntro && !gs.inFaceoff && !gs.goalScored && !gs.fight) {
+    const h = puck.holder;
+    if (gs._holdP !== h) { gs._holdP = h; gs._holdT = 0; }
+    else if ((!isHuman(h.team) || !h.isActive) && ++gs._holdT >= 210 && h.stunned === 0) {
+      gs._holdT = 0;
+      const ng = atkGoalX(h.team), dNet = Math.hypot(ng - h.x, RINK.CY - h.y);
+      if (dNet < 380) { try { triggerAIShot(h); } catch (e) { } }
+      else {
+        const bp = findBestPass(h);
+        if (bp && bp.target) launchPass(h, bp.target, null, bp.bank || null);
+        else {                                                           // nobody open: chip it up the boards
+          const dx = h.team === 'home' ? 1 : -1, ca = Math.atan2((h.y > RINK.CY ? RINK.B - 80 : RINK.T + 80) - h.y, dx * 320);
+          puck.holder = null; puck.carryHolder = null; puck.lastHolder = h; puck.targetReceiver = null;
+          puck.x = h.x + Math.cos(ca) * (h.radius + 14); puck.y = h.y + Math.sin(ca) * (h.radius + 14);
+          puck.vx = Math.cos(ca) * 11; puck.vy = Math.sin(ca) * 11; puck.passImmunityTimer = 10; puck.noPickup = h; puck.noPickupTimer = 30;
+          showStatus('CLEARS IT UP THE BOARDS!');
+        }
+      }
+    }
+  } else { gs._holdT = 0; gs._holdP = null; }
 
   if (!gs.inIntro && !gs.goalScored) {
     // deflections / shot blocks
@@ -6070,6 +6121,7 @@ const CONTROLS = [
   { t: 'WITH THE PUCK', c: 'y', rows: [
     [['Left Click'], 'Shoot toward the cursor. Tap = quick wristshot; HOLD ~1 sec to charge (meter shows WRIST / SNAP / SLAP) and release for a full slapshot. Big shots are less accurate'],
     [['Right Click'], 'PASS only. A ring shows who gets it; aim with the mouse'],
+    [['Aim at the boards + Right Click'], 'RIM / BANK PASS: point the cursor at the glass and a free teammate gets it off the boards (a yellow dotted line shows the bounce). B also forces a bank pass'],
     [['B'], 'BANK PASS off the side boards (gold route). Also used automatically when the direct lane is blocked'],
     [['Pass + Left Click'], 'ONE-TIMER: when a teammate\'s pass is arriving to you, Left Click to blast it first-time'],
     [['Space'], 'SPIN-O-RAMA: dodges checks and pokes, boosts the next shot. Spam it (3 quick spins) and you lose the puck, sometimes stunned'] ] },
@@ -6152,6 +6204,7 @@ function demoTick() {
   if (gs.timeRemaining <= 4) { gs.timeRemaining = 180; gs.period = 1; gs.clockTicks = 0; }
   if (gs.homeScore > 7 || gs.awayScore > 7) { gs.homeScore = gs.awayScore = 0; updateHud(); }
   if (gs.paused) gs.paused = false;
+  players.forEach(q => { q.isActive = false; });                          // preview only: nobody waits for a human, all ten skaters play on their own
 }
 
 function toggleSound() {
