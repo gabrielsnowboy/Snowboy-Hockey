@@ -45,3 +45,16 @@ To update the game later, upload a new `index.html` over the old one (**Add file
 - Your settings (difficulty, volume, teams) are saved in your own browser.
 - Online play uses the free public PeerJS service. If it is ever down, play offline instead.
 - The pixel font loads from Google Fonts. Without internet the game still works with a fallback font.
+
+## Play on your phone (install from GitHub Pages)
+
+1. Upload all the files in this folder to a GitHub repo and turn on **Settings → Pages** (deploy from the main branch, root folder).
+2. Open the Pages link on your phone (it must be `https://`, which GitHub Pages is).
+3. Install it:
+   - **Android (Chrome):** tap **INSTALL APP** in the main menu, or the browser menu → *Install app*.
+   - **iPhone / iPad (Safari):** tap **Share → Add to Home Screen**.
+4. Launch it from your home screen. It runs fullscreen in landscape and works offline after the first load.
+
+Touch controls: left stick = skate, **SHOOT** (hold to charge) = left click, **PASS** = right click, **SWITCH** = change skater, **BRACE** = block / spin. Shots and passes go the way your skater is facing.
+
+Files: `index.html` (the game), `manifest.webmanifest`, `sw.js` (offline), `icon-*.png`, `apple-touch-icon.png`, `logo.jpg`.
