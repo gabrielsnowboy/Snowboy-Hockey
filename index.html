@@ -148,6 +148,28 @@ body.touch #pauseTop .row .menu-btn{margin:0;font-size:9px;padding:11px 6px;min-
 body.touch #pauseTop .row #quitMatchBtn{grid-column:1 / 3}
 @media (orientation:portrait){body.touch #pauseTop{grid-template-columns:1fr;grid-template-rows:auto}body.touch #pauseTop .jumbo{grid-row:auto;width:min(92%,420px);margin:0 auto}body.touch #pauseTop .play-big{align-self:auto}}
 #installBtn{display:none}
+/* phone in-match: keep the score bar clear, AFK notice below it, tactic chip out of the thumb zones */
+body.touch.inmatch #afkBanner{top:46px;padding:4px 10px;font-size:8px;max-width:60vw;white-space:normal}
+body.touch.inmatch #afkBanner small{font-size:8px}
+body.touch.inmatch #strategyBanner{left:50%;right:auto;top:auto;bottom:6px;transform:translateX(-50%);font-size:7px;padding:3px 8px;opacity:.8}
+/* phone in landscape: the whole main menu on ONE screen (logo + match on the left, every button on the right) */
+#menuL,#menuR{display:contents}
+@media (orientation:landscape) and (max-height:560px){
+  body.touch:not(.inmatch) #menuOverlay{padding:6px 14px;justify-content:flex-start}
+  body.touch:not(.inmatch) #menuOverlay::before,body.touch:not(.inmatch) #menuOverlay::after{display:none}
+  body.touch:not(.inmatch) #menuTop{flex-direction:row;align-items:center;justify-content:center;gap:22px;max-width:960px;margin:0 auto}
+  body.touch:not(.inmatch) #menuL,body.touch:not(.inmatch) #menuR{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1 1 0;min-width:0}
+  body.touch:not(.inmatch) #menuTop .logo{width:100%;max-width:250px}
+  body.touch:not(.inmatch) #menuL #menuResult{font-size:8px;line-height:1.5;margin:0}
+  body.touch:not(.inmatch) #menuL #menuMatch{margin:0;width:100%;transform:none;zoom:.8}
+  body.touch:not(.inmatch) #menuR .play-big{margin:0;padding:11px;font-size:14px;width:100%}
+  body.touch:not(.inmatch) #menuR .row{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin:0}
+  body.touch:not(.inmatch) #menuR .row .menu-btn{margin:0;min-width:0;width:100%;font-size:9px;padding:10px 4px;line-height:1.25;box-shadow:none}
+  body.touch:not(.inmatch) #menuR .optrow{margin:0;padding:3px 8px;font-size:11px}
+  body.touch:not(.inmatch) #menuR .diffdesc{display:none}
+  body.touch:not(.inmatch) #menuR #menuTip,body.touch:not(.inmatch) .menu-hint{display:none}
+}
+
 /* phone menu: full-screen, scrollable, every button (incl. INSTALL APP) fully visible */
 body.touch:not(.inmatch) #menuOverlay{position:fixed;inset:0;z-index:80;background:radial-gradient(ellipse at 50% 20%,#0f1f44,#020617 75%);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:max(14px,env(safe-area-inset-top)) 12px max(20px,env(safe-area-inset-bottom))}
 body.touch:not(.inmatch) #menuTop{position:static;margin-top:0;width:100%;max-width:520px;zoom:1 !important;background:none}
@@ -372,7 +394,7 @@ input[type=color]{width:30px;height:26px;border:0;background:none;cursor:pointer
     <canvas id="gameCanvas" width="1560" height="800"></canvas>
     <div id="zamPick" class="hidden"><div class="zp-t">PLACE YOUR BET! <small>Pick the winner of the Zamboni 500. Call it right and your team starts the period with a boost.</small></div><div id="zamPickBtns"></div><div class="zp-c" id="zamPickCd"></div></div>
     <div id="zamMine" class="hidden"></div>
-    <div id="afkBanner" class="hidden"><b>AFK</b> &mdash; CPU IS PLAYING FOR YOU <small>move the mouse or press any key to take back control</small></div>
+    <div id="afkBanner" class="hidden"><b>AFK</b> &mdash; CPU IS PLAYING FOR YOU <small id="afkHint">move the mouse or press any key to take back control</small></div>
     <div class="scan"></div>
     <div id="soBoard" class="hidden"></div>
     <div id="strategyBanner" class="tactic retro" title="Press T or click to toggle CPU strategy">TACTIC: <span id="strategyText" style="color:#fff">DEFAULT 2-3</span></div>
@@ -5368,6 +5390,15 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || matchMedia('(pointer:coarse)').matches;
   const standalone = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (isTouch) document.body.classList.add('touch');
+  if (isTouch) {                                                  // split the menu into a left (logo + match) and right (buttons) column for landscape phones
+    const mt = document.getElementById('menuTop');
+    if (mt && !document.getElementById('menuL')) {
+      const L = document.createElement('div'), Rr = document.createElement('div'); L.id = 'menuL'; Rr.id = 'menuR';
+      const kids = Array.from(mt.children); kids.forEach(c => { (c.matches('h2.title,#menuResult,#menuMatch') ? L : Rr).appendChild(c); });
+      mt.appendChild(L); mt.appendChild(Rr);
+    }
+  }
+  if (isTouch) { const ah = document.getElementById('afkHint'); if (ah) ah.textContent = 'touch the screen to take back control'; }
   const fire = (type, code, key) => window.dispatchEvent(new KeyboardEvent(type, { code, key: key || code, bubbles: true }));
   const sync = () => document.body.classList.toggle('playing', !!(gameState.running && !demoOn && !gameState.paused && $('menuOverlay').classList.contains('hidden')));
   const g = id => document.getElementById(id), tx = (id, v) => { const e = g(id); if (e && e.textContent !== v) e.textContent = v; };
