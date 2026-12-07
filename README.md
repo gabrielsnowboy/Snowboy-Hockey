@@ -4,7 +4,7 @@
 
 A retro 5v5 arcade ice hockey game that runs entirely in your browser. Nothing to download: open the link and play. It also installs on your phone like an app.
 
-**Play:** https://gabrielsnowboy.github.io/snowboy-hockey/
+**Play:** https://gabrielsnowboy.github.io/Snowboy-Hockey/
 
 ## Features
 - 5v5 arcade hockey with Small, Regular and Big player types, fights, hits, spins and slapshots
